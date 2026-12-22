@@ -205,7 +205,7 @@
       object-fit: cover;
     }
     .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-    button, select {
+    button, select, a.download-btn {
       background: var(--panel-2);
       color: var(--text);
       border: 1px solid var(--border);
@@ -214,8 +214,16 @@
       cursor: pointer;
       font-size: 13px;
       font-family: inherit;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
     }
-    button:hover, select:hover { border-color: var(--accent); }
+    button:hover, select:hover, a.download-btn:hover { border-color: var(--accent); }
+    a.download-btn {
+      background: var(--active-bg);
+      font-weight: 600;
+    }
     button.primary {
       background: var(--accent);
       border-color: var(--accent);
@@ -345,6 +353,11 @@
         <option value="ocean">Ocean</option>
         <option value="slate">Slate</option>
       </select>
+      <select id="langSelect" aria-label="Pilih bahasa">
+        <option value="id">🇮🇩 ID</option>
+        <option value="en">🇺🇸 EN</option>
+      </select>
+      <a class="download-btn" id="btnDownloadApk" href="https://github.com/bamzz77/BM-Note/releases/download/Application/BM.Note.v1.2.0.3.apk" target="_blank" rel="noopener noreferrer">Download APK</a>
       <span class="status" id="statusText">Belum login</span>
       <button class="primary" id="btnLogin">Login dengan Google</button>
       <button id="btnLogout" style="display:none;">Keluar</button>
@@ -352,8 +365,8 @@
   </header>
 
   <div class="card center-box" id="loginGate">
-    <h2>Masuk untuk Sinkronisasi Cloud</h2>
-    <p class="status" style="margin-bottom:16px;">
+    <h2 id="loginTitle">Masuk untuk Sinkronisasi Cloud</h2>
+    <p class="status" id="loginDesc" style="margin-bottom:16px;">
       Gunakan akun Google yang sama dengan aplikasi BM Note di Android.
     </p>
     <button class="primary" id="btnLoginGate">Login dengan Google</button>
@@ -362,7 +375,7 @@
   <main id="appMain" style="display:none;">
     <section class="card">
       <div class="row" style="justify-content:space-between;">
-        <strong>Daftar Catatan</strong>
+        <strong id="notesHeading">Daftar Catatan</strong>
         <button class="primary" id="btnNew">+ Baru</button>
       </div>
       <div class="note-list" id="noteList"></div>
@@ -383,7 +396,7 @@
   </main>
 
   <footer class="app-footer">
-    <span class="footer-note">BM Note Web · Sinkronisasi otomatis dengan Android</span>
+    <span class="footer-note" id="footerNote">BM Note Web · Sinkronisasi otomatis dengan Android</span>
     <div class="social-links" aria-label="Media sosial pembuat">
       <a class="social-btn" href="https://www.tiktok.com/@b4mz__" target="_blank" rel="noopener noreferrer">
         <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -402,7 +415,115 @@
   </footer>
 
   <script>
+    const I18N = {
+      id: {
+        pageTitle: "BM Note — Web Cloud",
+        downloadApk: "Download APK",
+        notLoggedIn: "Belum login",
+        loginGoogle: "Login dengan Google",
+        logout: "Keluar",
+        loginTitle: "Masuk untuk Sinkronisasi Cloud",
+        loginDesc: "Gunakan akun Google yang sama dengan aplikasi BM Note di Android.",
+        notesHeading: "Daftar Catatan",
+        newNoteBtn: "+ Baru",
+        docNew: "Catatan baru",
+        docIdPrefix: "ID: ",
+        copyBtn: "Salin Isi",
+        saveBtn: "Simpan",
+        deleteBtn: "Hapus",
+        titlePlaceholder: "Judul catatan...",
+        contentPlaceholder: "Tempel atau tulis catatan di sini...",
+        emptyCloud: "Belum ada catatan di cloud.",
+        untitled: "Tanpa Judul",
+        footerNote: "BM Note Web · Sinkronisasi otomatis dengan Android",
+        openingLogin: "Membuka login Google...",
+        loginFailed: "Gagal login: ",
+        copied: "Isi catatan tersalin",
+        minOneChar: "Judul dan isi catatan minimal 1 karakter",
+        saving: "Menyimpan...",
+        saved: "Tersimpan ke cloud",
+        saveFailed: "Gagal simpan: ",
+        confirmDelete: "Hapus catatan ini dari cloud?",
+        deleted: "Catatan dihapus",
+        deleteFailed: "Gagal hapus: ",
+        loggedInAs: "Login: ",
+        firestoreErr: "Error Firestore: ",
+        themeAria: "Pilih tema",
+        langAria: "Pilih bahasa",
+        themeNames: {
+          dark: "Biru Hitam",
+          light: "Terang",
+          amoled: "AMOLED",
+          sepia: "Sepia",
+          emerald: "Emerald",
+          purple: "Purple",
+          rose: "Rose",
+          sunset: "Sunset",
+          ocean: "Ocean",
+          slate: "Slate"
+        }
+      },
+      en: {
+        pageTitle: "BM Note — Cloud Web",
+        downloadApk: "Download APK",
+        notLoggedIn: "Not signed in",
+        loginGoogle: "Sign in with Google",
+        logout: "Sign out",
+        loginTitle: "Sign in for Cloud Sync",
+        loginDesc: "Use the same Google account as the BM Note app on Android.",
+        notesHeading: "Notes",
+        newNoteBtn: "+ New",
+        docNew: "New note",
+        docIdPrefix: "ID: ",
+        copyBtn: "Copy Body",
+        saveBtn: "Save",
+        deleteBtn: "Delete",
+        titlePlaceholder: "Note title...",
+        contentPlaceholder: "Paste or write your note here...",
+        emptyCloud: "No notes in the cloud yet.",
+        untitled: "Untitled",
+        footerNote: "BM Note Web · Automatic sync with Android",
+        openingLogin: "Opening Google sign-in...",
+        loginFailed: "Sign-in failed: ",
+        copied: "Note copied",
+        minOneChar: "Title and body must be at least 1 character",
+        saving: "Saving...",
+        saved: "Saved to cloud",
+        saveFailed: "Save failed: ",
+        confirmDelete: "Delete this note from the cloud?",
+        deleted: "Note deleted",
+        deleteFailed: "Delete failed: ",
+        loggedInAs: "Signed in: ",
+        firestoreErr: "Firestore error: ",
+        themeAria: "Choose theme",
+        langAria: "Choose language",
+        themeNames: {
+          dark: "Midnight Blue",
+          light: "Light",
+          amoled: "AMOLED",
+          sepia: "Sepia",
+          emerald: "Emerald",
+          purple: "Purple",
+          rose: "Rose",
+          sunset: "Sunset",
+          ocean: "Ocean",
+          slate: "Slate"
+        }
+      }
+    };
+
     const themeSelect = document.getElementById("themeSelect");
+    const langSelect = document.getElementById("langSelect");
+
+    function getLang() {
+      return localStorage.getItem("bm-note-lang") === "en" ? "en" : "id";
+    }
+
+    function t(key) {
+      const lang = getLang();
+      return I18N[lang][key] ?? I18N.id[key] ?? key;
+    }
+
     function applyTheme(theme) {
       if (theme === "dark") {
         document.documentElement.removeAttribute("data-theme");
@@ -412,9 +533,45 @@
       localStorage.setItem("bm-note-theme", theme);
       if (themeSelect) themeSelect.value = theme;
     }
+
+    function applyLanguage(lang) {
+      const safeLang = lang === "en" ? "en" : "id";
+      const dict = I18N[safeLang];
+      document.documentElement.lang = safeLang;
+      document.title = dict.pageTitle;
+      localStorage.setItem("bm-note-lang", safeLang);
+      if (langSelect) langSelect.value = safeLang;
+
+      themeSelect.setAttribute("aria-label", dict.themeAria);
+      langSelect.setAttribute("aria-label", dict.langAria);
+      Array.from(themeSelect.options).forEach((opt) => {
+        if (dict.themeNames[opt.value]) opt.textContent = dict.themeNames[opt.value];
+      });
+
+      document.getElementById("btnDownloadApk").textContent = dict.downloadApk;
+      document.getElementById("btnLogin").textContent = dict.loginGoogle;
+      document.getElementById("btnLoginGate").textContent = dict.loginGoogle;
+      document.getElementById("btnLogout").textContent = dict.logout;
+      document.getElementById("loginTitle").textContent = dict.loginTitle;
+      document.getElementById("loginDesc").textContent = dict.loginDesc;
+      document.getElementById("notesHeading").textContent = dict.notesHeading;
+      document.getElementById("btnNew").textContent = dict.newNoteBtn;
+      document.getElementById("btnCopy").textContent = dict.copyBtn;
+      document.getElementById("btnSave").textContent = dict.saveBtn;
+      document.getElementById("btnDelete").textContent = dict.deleteBtn;
+      document.getElementById("noteTitle").placeholder = dict.titlePlaceholder;
+      document.getElementById("noteContent").placeholder = dict.contentPlaceholder;
+      document.getElementById("footerNote").textContent = dict.footerNote;
+
+      window.dispatchEvent(new CustomEvent("bmnote:langchange", { detail: { lang: safeLang } }));
+    }
+
     const savedTheme = localStorage.getItem("bm-note-theme") || "dark";
     applyTheme(savedTheme);
     themeSelect.addEventListener("change", (e) => applyTheme(e.target.value));
+
+    applyLanguage(getLang());
+    langSelect.addEventListener("change", (e) => applyLanguage(e.target.value));
   </script>
 
   <script type="module">
@@ -456,23 +613,31 @@
     let unsubNotes = null;
     let notesCache = [];
     let activeNoteId = null;
+    let lastStatus = { key: "notLoggedIn", extra: "", type: "" };
 
     const el = (id) => document.getElementById(id);
-    const setStatus = (msg, type = "") => {
+    const msg = (key) => window.t(key);
+
+    function renderStatus() {
       const s = el("statusText");
-      s.textContent = msg;
-      s.className = "status " + type;
+      s.textContent = msg(lastStatus.key) + (lastStatus.extra || "");
+      s.className = "status " + lastStatus.type;
+    }
+
+    const setStatus = (key, type = "", extra = "") => {
+      lastStatus = { key, extra, type };
+      renderStatus();
     };
 
-    const pickTitle = (d) => d.title ?? d.judul ?? d.name ?? "Tanpa Judul";
+    const pickTitle = (d) => d.title ?? d.judul ?? d.name ?? msg("untitled");
     const pickContent = (d) => d.plainBody ?? d.content ?? d.body ?? d.text ?? d.isi ?? "";
 
     async function doLogin() {
       try {
-        setStatus("Membuka login Google...");
+        setStatus("openingLogin");
         await signInWithPopup(auth, provider);
       } catch (e) {
-        setStatus("Gagal login: " + e.message, "err");
+        setStatus("loginFailed", "err", e.message);
       }
     }
 
@@ -487,7 +652,7 @@
       activeNoteId = null;
       el("noteTitle").value = "";
       el("noteContent").value = "";
-      el("docInfo").textContent = "Catatan baru";
+      el("docInfo").textContent = msg("docNew");
       el("btnDelete").style.display = "none";
       renderList();
     }
@@ -496,7 +661,7 @@
       const box = el("noteList");
       box.innerHTML = "";
       if (!notesCache.length) {
-        box.innerHTML = `<div class="status">Belum ada catatan di cloud.</div>`;
+        box.innerHTML = `<div class="status">${escapeHtml(msg("emptyCloud"))}</div>`;
         return;
       }
       notesCache.forEach((item) => {
@@ -510,7 +675,7 @@
           activeNoteId = item.id;
           el("noteTitle").value = pickTitle(item.data);
           el("noteContent").value = pickContent(item.data);
-          el("docInfo").textContent = "ID: " + item.id;
+          el("docInfo").textContent = msg("docIdPrefix") + item.id;
           el("btnDelete").style.display = "inline-block";
           renderList();
         };
@@ -531,45 +696,58 @@
     el("btnCopy").onclick = async () => {
       const text = [el("noteTitle").value, el("noteContent").value].filter(Boolean).join("\n\n");
       await navigator.clipboard.writeText(text);
-      setStatus("Isi catatan tersalin", "ok");
+      setStatus("copied", "ok");
     };
 
     el("btnSave").onclick = async () => {
       if (!currentUser) return;
       const title = el("noteTitle").value.trim();
-      const content = el("noteContent").value;
+      const rawContent = el("noteContent").value;
+      const content = rawContent.trim();
+
+      if (!title || !content) {
+        setStatus("minOneChar", "err");
+        return;
+      }
+
       const colRef = collection(db, "users", currentUser.uid, "notes");
       const docRef = activeNoteId ? doc(colRef, activeNoteId) : doc(colRef);
 
-      setStatus("Menyimpan...");
+      setStatus("saving");
       try {
         await setDoc(docRef, {
           title,
-          content,
-          plainBody: content,
+          content: rawContent,
+          plainBody: rawContent,
           clientUpdatedAtMillis: Date.now(),
           updatedAt: serverTimestamp()
         }, { merge: true });
         activeNoteId = docRef.id;
-        el("docInfo").textContent = "ID: " + docRef.id;
+        el("docInfo").textContent = msg("docIdPrefix") + docRef.id;
         el("btnDelete").style.display = "inline-block";
-        setStatus("Tersimpan ke cloud", "ok");
+        setStatus("saved", "ok");
       } catch (e) {
-        setStatus("Gagal simpan: " + e.message, "err");
+        setStatus("saveFailed", "err", e.message);
       }
     };
 
     el("btnDelete").onclick = async () => {
       if (!currentUser || !activeNoteId) return;
-      if (!confirm("Hapus catatan ini dari cloud?")) return;
+      if (!confirm(msg("confirmDelete"))) return;
       try {
         await deleteDoc(doc(db, "users", currentUser.uid, "notes", activeNoteId));
         clearEditor();
-        setStatus("Catatan dihapus", "ok");
+        setStatus("deleted", "ok");
       } catch (e) {
-        setStatus("Gagal hapus: " + e.message, "err");
+        setStatus("deleteFailed", "err", e.message);
       }
     };
+
+    window.addEventListener("bmnote:langchange", () => {
+      renderStatus();
+      renderList();
+      el("docInfo").textContent = activeNoteId ? msg("docIdPrefix") + activeNoteId : msg("docNew");
+    });
 
     onAuthStateChanged(auth, (user) => {
       currentUser = user;
@@ -582,7 +760,7 @@
         el("appMain").style.display = "none";
         el("btnLogin").style.display = "inline-block";
         el("btnLogout").style.display = "none";
-        setStatus("Belum login");
+        setStatus("notLoggedIn");
         return;
       }
 
@@ -590,7 +768,7 @@
       el("appMain").style.display = "grid";
       el("btnLogin").style.display = "none";
       el("btnLogout").style.display = "inline-block";
-      setStatus("Login: " + (user.email || user.uid), "ok");
+      setStatus("loggedInAs", "ok", user.email || user.uid);
 
       const colRef = collection(db, "users", user.uid, "notes");
       unsubNotes = onSnapshot(colRef, (snap) => {
@@ -609,7 +787,7 @@
           }
         }
       }, (err) => {
-        setStatus("Error Firestore: " + err.message, "err");
+        setStatus("firestoreErr", "err", err.message);
       });
     });
   </script>
