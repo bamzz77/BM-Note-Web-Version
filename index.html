@@ -198,7 +198,7 @@
     };
 
     const pickTitle = (d) => d.title ?? d.judul ?? d.name ?? "Tanpa Judul";
-    const pickContent = (d) => d.content ?? d.body ?? d.text ?? d.isi ?? "";
+    const pickContent = (d) => d.plainBody ?? d.content ?? d.body ?? d.text ?? d.isi ?? "";
 
     async function doLogin() {
       try {
@@ -277,10 +277,12 @@
       setStatus("Menyimpan...");
       try {
         await setDoc(docRef, {
-          title,
-          content,
-          updatedAt: serverTimestamp()
-        }, { merge: true });
+  title,
+  content,
+  plainBody: content,
+  clientUpdatedAtMillis: Date.now(),
+  updatedAt: serverTimestamp()
+}, { merge: true });;
         activeNoteId = docRef.id;
         el("docInfo").textContent = "ID: " + docRef.id;
         el("btnDelete").style.display = "inline-block";
