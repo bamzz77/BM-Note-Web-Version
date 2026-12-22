@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BM Note — Web Cloud</title>
+  <style>
+    :root {
+      --bg: #070b14;
+      --panel: #0e1626;
+      --panel-2: #131f36;
+      --text: #e6eefc;
+      --muted: #8ea2c4;
+      --accent: #3b82f6;
+      --accent-2: #2563eb;
+      --border: #1e2d4a;
+      --danger: #ef4444;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+    .brand { font-weight: 700; font-size: 18px; letter-spacing: 0.3px; }
+    .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+    button {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 13px;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+    button.primary:hover { background: var(--accent-2); }
+    button.danger { border-color: rgba(239, 68, 68, 0.5); color: #fca5a5; }
+    main {
+      display: grid;
+      grid-template-columns: 320px 1fr;
+      gap: 16px;
+      padding: 16px 20px;
+      max-width: 1280px;
+      margin: 0 auto;
+    }
+    @media (max-width: 820px) {
+      main { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .note-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin-top: 10px;
+      max-height: 72vh;
+      overflow: auto;
+    }
+    .note-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      cursor: pointer;
+    }
+    .note-item.active { border-color: var(--accent); background: #172746; }
+    .note-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; }
+    .note-preview { font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    input, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      font-size: 14px;
+      font-family: inherit;
+    }
+    textarea { min-height: 320px; resize: vertical; line-height: 1.5; margin-top: 10px; }
+    .status { font-size: 12px; color: var(--muted); }
+    .status.ok { color: var(--ok); }
+    .status.err { color: #fca5a5; }
+    .center-box {
+      max-width: 480px;
+      margin: 60px auto;
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">BM Note Web</div>
+    <div class="row" id="authBar">
+      <span class="status" id="statusText">Belum login</span>
+      <button class="primary" id="btnLogin">Login dengan Google</button>
+      <button id="btnLogout" style="display:none;">Keluar</button>
+    </div>
+  </header>
+
+  <div class="card center-box" id="loginGate">
+    <h2>Masuk untuk Sinkronisasi Cloud</h2>
+    <p class="status" style="margin-bottom:16px;">
+      Gunakan akun Google yang sama dengan aplikasi BM Note di Android.
+    </p>
+    <button class="primary" id="btnLoginGate">Login dengan Google</button>
+  </div>
+
+  <main id="appMain" style="display:none;">
+    <section class="card">
+      <div class="row" style="justify-content:space-between;">
+        <strong>Daftar Catatan</strong>
+        <button class="primary" id="btnNew">+ Baru</button>
+      </div>
+      <div class="note-list" id="noteList"></div>
+    </section>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:10px;">
+        <span class="status" id="docInfo">Catatan baru</span>
+        <div class="row">
+          <button id="btnCopy">Salin Isi</button>
+          <button class="primary" id="btnSave">Simpan</button>
+          <button class="danger" id="btnDelete" style="display:none;">Hapus</button>
+        </div>
+      </div>
+      <input id="noteTitle" placeholder="Judul catatan..." />
+      <textarea id="noteContent" placeholder="Tempel atau tulis catatan di sini..."></textarea>
+    </section>
+  </main>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth,
+      GoogleAuthProvider,
+      signInWithPopup,
+      signOut,
+      onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore,
+      collection,
+      doc,
+      setDoc,
+      deleteDoc,
+      onSnapshot,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyCubL4P5_NifgEa7W9aK48blngURI9ZDoI",
+      authDomain: "gen-lang-client-0238968279.firebaseapp.com",
+      projectId: "gen-lang-client-0238968279",
+      storageBucket: "gen-lang-client-0238968279.firebasestorage.app",
+      messagingSenderId: "578943378689",
+      appId: "1:578943378689:web:97ad7139a8604ae72d2700"
+    };
+
+    const FIRESTORE_DB_ID = "ai-studio-android-bmnote-280835f1-bc9e-4435-98d8-22a42a7f39e2";
+
+    const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
+    const db = getFirestore(app, FIRESTORE_DB_ID);
+    const provider = new GoogleAuthProvider();
+
+    let currentUser = null;
+    let unsubNotes = null;
+    let notesCache = [];
+    let activeNoteId = null;
+
+    const el = (id) => document.getElementById(id);
+    const setStatus = (msg, type = "") => {
+      const s = el("statusText");
+      s.textContent = msg;
+      s.className = "status " + type;
+    };
+
+    const pickTitle = (d) => d.title ?? d.judul ?? d.name ?? "Tanpa Judul";
+    const pickContent = (d) => d.content ?? d.body ?? d.text ?? d.isi ?? "";
+
+    async function doLogin() {
+      try {
+        setStatus("Membuka login Google...");
+        await signInWithPopup(auth, provider);
+      } catch (e) {
+        setStatus("Gagal login: " + e.message, "err");
+      }
+    }
+
+    el("btnLogin").onclick = doLogin;
+    el("btnLoginGate").onclick = doLogin;
+    el("btnLogout").onclick = async () => {
+      if (unsubNotes) unsubNotes();
+      await signOut(auth);
+    };
+
+    function clearEditor() {
+      activeNoteId = null;
+      el("noteTitle").value = "";
+      el("noteContent").value = "";
+      el("docInfo").textContent = "Catatan baru";
+      el("btnDelete").style.display = "none";
+      renderList();
+    }
+
+    function renderList() {
+      const box = el("noteList");
+      box.innerHTML = "";
+      if (!notesCache.length) {
+        box.innerHTML = `<div class="status">Belum ada catatan di cloud.</div>`;
+        return;
+      }
+      notesCache.forEach((item) => {
+        const div = document.createElement("div");
+        div.className = "note-item" + (item.id === activeNoteId ? " active" : "");
+        div.innerHTML = `
+          <div class="note-title">${escapeHtml(pickTitle(item.data))}</div>
+          <div class="note-preview">${escapeHtml(pickContent(item.data))}</div>
+        `;
+        div.onclick = () => {
+          activeNoteId = item.id;
+          el("noteTitle").value = pickTitle(item.data);
+          el("noteContent").value = pickContent(item.data);
+          el("docInfo").textContent = "ID: " + item.id;
+          el("btnDelete").style.display = "inline-block";
+          renderList();
+        };
+        box.appendChild(div);
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    el("btnNew").onclick = clearEditor;
+
+    el("btnCopy").onclick = async () => {
+      const text = [el("noteTitle").value, el("noteContent").value].filter(Boolean).join("\n\n");
+      await navigator.clipboard.writeText(text);
+      setStatus("Isi catatan tersalin", "ok");
+    };
+
+    el("btnSave").onclick = async () => {
+      if (!currentUser) return;
+      const title = el("noteTitle").value.trim();
+      const content = el("noteContent").value;
+      const colRef = collection(db, "users", currentUser.uid, "notes");
+      const docRef = activeNoteId ? doc(colRef, activeNoteId) : doc(colRef);
+
+      setStatus("Menyimpan...");
+      try {
+        await setDoc(docRef, {
+          title,
+          content,
+          updatedAt: serverTimestamp()
+        }, { merge: true });
+        activeNoteId = docRef.id;
+        el("docInfo").textContent = "ID: " + docRef.id;
+        el("btnDelete").style.display = "inline-block";
+        setStatus("Tersimpan ke cloud", "ok");
+      } catch (e) {
+        setStatus("Gagal simpan: " + e.message, "err");
+      }
+    };
+
+    el("btnDelete").onclick = async () => {
+      if (!currentUser || !activeNoteId) return;
+      if (!confirm("Hapus catatan ini dari cloud?")) return;
+      try {
+        await deleteDoc(doc(db, "users", currentUser.uid, "notes", activeNoteId));
+        clearEditor();
+        setStatus("Catatan dihapus", "ok");
+      } catch (e) {
+        setStatus("Gagal hapus: " + e.message, "err");
+      }
+    };
+
+    onAuthStateChanged(auth, (user) => {
+      currentUser = user;
+      if (unsubNotes) {
+        unsubNotes();
+        unsubNotes = null;
+      }
+      if (!user) {
+        el("loginGate").style.display = "block";
+        el("appMain").style.display = "none";
+        el("btnLogin").style.display = "inline-block";
+        el("btnLogout").style.display = "none";
+        setStatus("Belum login");
+        return;
+      }
+
+      el("loginGate").style.display = "none";
+      el("appMain").style.display = "grid";
+      el("btnLogin").style.display = "none";
+      el("btnLogout").style.display = "inline-block";
+      setStatus("Login: " + (user.email || user.uid), "ok");
+
+      const colRef = collection(db, "users", user.uid, "notes");
+      unsubNotes = onSnapshot(colRef, (snap) => {
+        notesCache = snap.docs.map((d) => ({ id: d.id, data: d.data() }));
+        notesCache.sort((a, b) => {
+          const ta = a.data.updatedAt?.toMillis?.() ?? 0;
+          const tb = b.data.updatedAt?.toMillis?.() ?? 0;
+          return tb - ta;
+        });
+        renderList();
+        if (activeNoteId) {
+          const found = notesCache.find((x) => x.id === activeNoteId);
+          if (found && document.activeElement !== el("noteContent") && document.activeElement !== el("noteTitle")) {
+            el("noteTitle").value = pickTitle(found.data);
+            el("noteContent").value = pickContent(found.data);
+          }
+        }
+      }, (err) => {
+        setStatus("Error Firestore: " + err.message, "err");
+      });
+    });
+  </script>
+</body>
+</html>
